@@ -1,5 +1,12 @@
 const SERVER_URL = "http://localhost:3001/api";
 
+// The old login / memory-sharing server above only ever ran on a developer's
+// own computer. On the live site, calling it does nothing useful and makes
+// Chrome ask visitors to allow "access to other apps and services on this
+// device" (its local-network permission), so requests are only sent when the
+// site itself is running on localhost.
+const LOCAL_SITE = typeof window !== "undefined" && ["localhost", "127.0.0.1"].includes(window.location.hostname);
+
 /**
  * A utility function to handle server requests.
  * @param {string} endpoint - The endpoint of the server.
@@ -7,6 +14,9 @@ const SERVER_URL = "http://localhost:3001/api";
  * @returns {Promise<any>} - The response from the server.
  */
 function server(endpoint, config = {}) {
+  if (!LOCAL_SITE) {
+    return Promise.reject(new Error("This feature isn't available right now."));
+  }
   /** @type {RequestInit} */
   const _config = {
     credentials: "include", // Ensures cookies are included in requests.

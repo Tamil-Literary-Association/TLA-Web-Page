@@ -18,7 +18,7 @@ export default function MemorySharing() {
 	const [sharedMemoryItems, setSharedMemoryItems] = useState([]);
 
 	useEffect(() => {
-		getAllSharedMemories().then(memories => setSharedMemoryItems(memories)).catch();
+		getAllSharedMemories().then(memories => setSharedMemoryItems(memories)).catch(() => {});
 	}, []);
 
 	useEffect(() => {
@@ -75,7 +75,7 @@ export default function MemorySharing() {
 							changeModal("login")
 							return;
 						}
-						logout().then(auth.loggedOut);
+						logout().then(auth.loggedOut).catch(() => {});
 					}}>{auth.isLoggedIn ? `Log Out` : "Login/Sign up"}</SimplifiedButton>
 
 				</header>
