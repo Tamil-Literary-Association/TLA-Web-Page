@@ -480,15 +480,30 @@ export async function downloadReceiptPdf(member, config) {
   (await receiptPdf(member, config)).save(fileName(member, "pdf"));
 }
 
-// Every member's receipt as its own PDF, in one ZIP. The PDFs are mostly JPEG
-// already, so they're stored rather than compressed again.
-export async function downloadReceiptsZip(members, config, zipName, onProgress = () => {}) {
+// A folder name that's safe on Windows, macOS and Linux.
+const folderName = (value, fallback) =>
+  String(value || "")
+    .replace(/[\\/:*?"<>|]+/g, "-")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s.]+|[\s.]+$/g, "") || fallback;
+
+// Where a receipt goes in the ZIP: a folder per faculty, and inside it a
+// folder per batch when the ZIP holds more than one batch.
+const zipPath = (member, byBatch) =>
+  [folderName(member.faculty, "No faculty"), byBatch && `Batch ${member.batch}`, fileName(member, "pdf")]
+    .filter(Boolean)
+    .join("/");
+
+// Every member's receipt as its own PDF, in one ZIP, sorted into faculty (and,
+// with byBatch, batch) folders. The PDFs are mostly JPEG already, so they're
+// stored rather than compressed again.
+export async function downloadReceiptsZip(members, config, zipName, onProgress = () => {}, { byBatch = false } = {}) {
   const { default: JSZip } = await import("jszip");
   const zip = new JSZip();
   for (let i = 0; i < members.length; i += 1) {
     onProgress(i, members.length);
     const pdf = await receiptPdf(members[i], config);
-    zip.file(fileName(members[i], "pdf"), pdf.output("arraybuffer"));
+    zip.file(zipPath(members[i], byBatch), pdf.output("arraybuffer"));
   }
   onProgress(members.length, members.length);
   const blob = await zip.generateAsync({ type: "blob", compression: "STORE" });
