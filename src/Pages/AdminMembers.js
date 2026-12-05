@@ -170,9 +170,15 @@ export default function AdminMembers() {
     setNotice("");
     setZipProgress(`0 of ${selectedReady.length}`);
     try {
-      const scope = f.active === ALL_BATCHES ? "all" : `batch-${f.active}`;
-      await downloadReceiptsZip(selectedReady, receiptCfg, `TLA-receipts-${scope}-${todayYmd()}.zip`, (done, of) =>
-        setZipProgress(`${done} of ${of}`)
+      const allBatches = f.active === ALL_BATCHES;
+      const scope = allBatches ? "all" : `batch-${f.active}`;
+      // Faculty folders, with batch folders inside them only when every batch is shown.
+      await downloadReceiptsZip(
+        selectedReady,
+        receiptCfg,
+        `TLA-receipts-${scope}-${todayYmd()}.zip`,
+        (done, of) => setZipProgress(`${done} of ${of}`),
+        { byBatch: allBatches }
       );
       const skipped = selected.length - selectedReady.length;
       setNotice(
