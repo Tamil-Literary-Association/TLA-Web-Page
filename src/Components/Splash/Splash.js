@@ -42,3 +42,91 @@ export function shouldShowSplash(pathname, search) {
   // Admin, photo-frame and link-in-bio pages open straight away.
   return !(pathname.startsWith("/admin") || pathname.startsWith("/frame") || pathname === "/intro");
 }
+
+// Repeatable pseudo-random numbers, so the artwork is the same on every render.
+function rng(seed) {
+  let s = seed;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+// ---- Peacock feather --------------------------------------------------------------
+// Drawn pointing up from its quill at (0, 0); the eye sits near the top.
+const FEATHER_LEN = 360;
+const EYE_T = 0.8; // where the eye sits along the shaft (0 = quill, 1 = tip)
+const shaftX = (t) => -10 * Math.sin(Math.PI * t * 0.9); // a gentle bow
+
+const mix = (a, b, k) => Math.round(a + (b - a) * k);
+const blend = ([r1, g1, b1], [r2, g2, b2], k) => `rgb(${mix(r1, r2, k)},${mix(g1, g2, k)},${mix(b1, b2, k)})`;
+const OLIVE = [150, 160, 70];
+const GREEN = [72, 150, 74];
+const GOLDEN = [200, 170, 70];
+
+function featherBarbs() {
+  const rand = rng(1968);
+  const barbs = [];
+  const N = 74;
+  for (let i = 0; i <= N; i += 1) {
+    const t = 0.06 + (i / N) * 0.94;
+    const x = shaftX(t);
+    const y = -t * FEATHER_LEN;
+    // Wispy and short low down, full around the eye, rounding off at the tip.
+    const around = Math.max(0, 1 - ((t - EYE_T) / 0.24) ** 2);
+    const len = t < 0.5 ? 14 + 62 * (t / 0.5) : 70 + 26 * Math.sqrt(around) - (t > 0.93 ? (t - 0.93) * 300 : 0);
+    // Barbs fan more steeply upward towards the tip, so the top is rounded.
+    const angle = ((28 + 52 * t ** 2) * Math.PI) / 180;
+    const color = t < 0.55 ? blend(OLIVE, GREEN, t / 0.55) : blend(GREEN, GOLDEN, Math.min(1, (t - 0.55) / 0.3));
+    const opacity = t < 0.45 ? 0.45 + t : 0.92;
+    [-1, 1].forEach((side) => {
+      const l = len * (0.9 + rand() * 0.2);
+      const ex = x + side * Math.cos(angle) * l;
+      const ey = y - Math.sin(angle) * l;
+      const cx = x + side * Math.cos(angle) * l * 0.55;
+      const cy = y - Math.sin(angle) * l * 0.35;
+      barbs.push({
+        d: `M${x.toFixed(1)},${y.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`,
+        color,
+        opacity,
+      });
+    });
+  }
+  return barbs;
+}
+
+function Feather() {
+  const barbs = useMemo(featherBarbs, []);
+  const ex = shaftX(EYE_T);
+  const ey = -EYE_T * FEATHER_LEN;
+  return (
+    <g className="tla-splash-feather-art">
+      <g strokeWidth="1.5" fill="none" strokeLinecap="round">
+        {barbs.map((b, i) => (
+          <path key={i} d={b.d} stroke={b.color} opacity={b.opacity} />
+        ))}
+      </g>
+      {/* the eye: green, bronze, brown, turquoise and a deep blue heart */}
+      <g transform={`translate(${ex} ${ey})`}>
+        <ellipse rx="50" ry="64" fill="#4f9a3c" opacity="0.9" />
+        <ellipse rx="42" ry="54" fill="url(#tlaSplashBronze)" />
+        <ellipse rx="33" ry="43" cy="4" fill="#6b3d17" />
+        <ellipse rx="27" ry="36" cy="6" fill="url(#tlaSplashTeal)" />
+        <path
+          d="M0,-18 C-6,-28 -22,-26 -21,-8 C-20,6 -8,16 0,30 C8,16 20,6 21,-8 C22,-26 6,-28 0,-18 Z"
+          fill="url(#tlaSplashBlue)"
+        />
+        <ellipse rx="5" ry="9" cx="-8" cy="-8" fill="#ffffff" opacity="0.35" />
+        {/* the shimmer that runs across it */}
+        <ellipse rx="50" ry="64" fill="url(#tlaSplashSheen)" className="tla-splash-sheen" />
+      </g>
+      {/* quill */}
+      <path
+        d={`M-2,0 Q${shaftX(0.5) - 3},${-FEATHER_LEN / 2} ${shaftX(1)},${-FEATHER_LEN} Q${shaftX(0.5) + 3},${-FEATHER_LEN / 2} 2,0 Z`}
+        fill="#f3e6c4"
+        stroke="#d9c38a"
+        strokeWidth="0.8"
+      />
+    </g>
+  );
+}
