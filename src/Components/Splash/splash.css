@@ -29,3 +29,59 @@
 .tla-splash.is-exit {
   pointer-events: none;
 }
+
+/* ---- Background: two navy doors that open at the end ---------------------------- */
+.tla-splash-door {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.5%;
+  background-color: #021a36;
+  background-image: radial-gradient(ellipse 75% 65% at 50% 42%, #0d3f78 0%, #052a54 42%, #021530 78%, #010b1a 100%);
+  background-size: 100vw 100%;
+  background-repeat: no-repeat;
+  transition: transform 0.95s cubic-bezier(0.7, 0, 0.2, 1) 0.45s;
+}
+
+.tla-splash-door.is-left {
+  left: 0;
+  background-position: 0 0;
+}
+
+.tla-splash-door.is-right {
+  right: 0;
+  background-position: 100% 0;
+}
+
+/* the gold edge of each door, only seen as they part */
+.tla-splash-door::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: linear-gradient(#c8932f, #f4cf73 50%, #c8932f);
+  box-shadow: 0 0 18px rgba(244, 207, 115, 0.7);
+  opacity: 0;
+  transition: opacity 0.3s ease 0.4s;
+}
+
+.tla-splash-door.is-left::after {
+  right: 0;
+}
+
+.tla-splash-door.is-right::after {
+  left: 0;
+}
+
+.tla-splash.is-exit .tla-splash-door::after {
+  opacity: 1;
+}
+
+.tla-splash.is-exit .tla-splash-door.is-left {
+  transform: translateX(-102%);
+}
+
+.tla-splash.is-exit .tla-splash-door.is-right {
+  transform: translateX(102%);
+}
