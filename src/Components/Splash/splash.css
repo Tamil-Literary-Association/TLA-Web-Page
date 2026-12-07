@@ -1,0 +1,31 @@
+/* Opening scene (Splash.js). Every element's resting style is its finished
+   look; the animations play from their first frame towards it, so the
+   reduced-motion version simply turns the animations off.
+
+   Timeline (s): words painted at 0.3 / 1.0 / 1.7 (0.8 each) with the camera
+   close on each (Splash.js, cameraMoves) · camera pulls back 2.5-3.7 while
+   the logo, English name, flute and feather arrive · shine 3.8 · notes
+   3.9-5.2 · leave 6.0 (content lifts, doors open at 6.45). */
+
+/* The camera: a box several times the screen's size holding the picture,
+   moved and scaled by Splash.js (Web Animations) on the compositor. */
+.tla-splash-camera {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.tla-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100001; /* above the page loader in index.html */
+  overflow: hidden;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tla-splash.is-exit {
+  pointer-events: none;
+}
