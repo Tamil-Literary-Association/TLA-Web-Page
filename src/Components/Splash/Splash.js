@@ -22,8 +22,8 @@ const WORDS = TITLE.split(" ");
 // Timings (ms) - keep in step with the delays in splash.css.
 const WORD_START = 300; // the first word's brush stroke
 const WORD_EVERY = 700; // the next word starts this much later
-const CAMERA_TAKES = 3700; // close-ups on each word, then the pull-back
-const HOLD_UNTIL = 6000; // when the scene starts to leave
+const CAMERA_TAKES = 4000; // tilted close-up along the words, then the pull-back
+const HOLD_UNTIL = 6200; // when the scene starts to leave
 const EXIT_TAKES = 1500; // content lifts away, then the doors open
 const STILL_FOR = 1400; // reduced motion: how long the still picture stays
 const FONT_WAIT = 2500; // longest wait for the Tamil font and logo
@@ -280,11 +280,18 @@ function measureWords(wordEls, fullEl) {
     const widths = wordEls.map((el) => el.getComputedTextLength());
     if (!full || widths.some((w) => !w)) return null;
     const gap = (full - widths.reduce((a, b) => a + b, 0)) / Math.max(1, widths.length - 1);
+    // the first letter, where the camera starts
+    let first = 0;
+    try {
+      first = wordEls[0].getSubStringLength(0, 1);
+    } catch (e) {
+      /* falls back below */
+    }
     let x = W / 2 - full / 2;
-    return widths.map((w) => {
+    return widths.map((w, i) => {
       const at = x;
       x += w + gap;
-      return { x: at, w };
+      return { x: at, w, first: i === 0 ? first || Math.min(70, w / 3) : 0 };
     });
   } catch (e) {
     return null;
@@ -314,56 +321,106 @@ const BRUSH_TAKES = 720; // ms for the brush to cross one word
 // When the last bristle has crossed the last word.
 const PAINT_DONE = WORD_START + (WORDS.length - 1) * WORD_EVERY + BRUSH_TAKES + 120 + 110 + 80;
 
-// The camera: starts close on the first word and glides steadily along the
-// title as each word is painted (no stops), easing slowly back, then a long,
-// smooth pull-back to the whole scene.
+// The camera: starts very close on the first letter, tilted 45 degrees, holds
+// there while the brush paints it, then one long pull-back from that letter,
+// untwisting to level as it zooms out, ending on the whole scene, straight on.
 //
-// It moves an HTML box holding the picture, not the SVG inside it, so the
-// browser's compositor runs it on the graphics card: it stays smooth even
-// while the page underneath is still loading. The box is drawn DEPTH times the
-// screen size and shown scaled down, so the close-ups stay sharp.
-const DEPTH = 2.6;
-const PULL_BACK_AT = 2450; // ms
+// The path is worked out here, frame by frame, as one smooth curve: the zoom
+// changes evenly to the eye (in steps of "times closer", not plain size), the
+// tilt unwinds on the same curve, and the camera drifts from the letter to the
+// middle of the scene in step with the zoom, so it all reads as one move.
+//
+// The camera has two parts, which together give that one move:
+// - the body: an HTML box holding the picture, turned, moved and scaled by the
+//   browser's compositor on the graphics card, so the untwist and pull-back stay
+//   smooth even while the page underneath is still loading. The box is drawn
+//   `depth` times the screen size and shown scaled down, so it is never
+//   stretched past its own sharpness.
+// - the lens: any closer than `depth`, the title is enlarged inside the drawing
+//   itself, around the same point, so the letter stays perfectly sharp however
+//   close it gets. Only a letter or two is in view then, so it is cheap to draw.
+const TILT = -45; // degrees at the start; the title rises to the right
+const CLOSEST = 14; // how close the camera starts on the first letter
+const PULL_BACK = [450, CAMERA_TAKES]; // ms: zooming out and untwisting, together
+const KEY_EVERY = 40; // ms between the camera's worked-out positions
+
+// The body's closest zoom: about 3 times, less on big or dense screens so the
+// box the picture is drawn in stays a sensible size for the graphics card.
+function depthOf(screen) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const fits = Math.sqrt(16e6 / (screen.w * screen.h * dpr * dpr));
+  return Math.max(2, Math.min(3, fits));
+}
+
+const clamp01 = (u) => Math.max(0, Math.min(1, u));
+const progress = ([from, to], t) => clamp01((t - from) / (to - from));
+// gentle start off the letter, then a long, soft settle (two cubics meeting
+// with the same speed at 0.3)
+const easePullBack = (u) => (u < 0.3 ? 0.3 * Math.pow(u / 0.3, 3) : 1 - 0.7 * Math.pow((1 - u) / 0.7, 3));
 
 // The picture's frame, in stage units, centred on (W / 2, H / 2) with a margin.
 // Tall phone screens crop the empty sides so the words can be bigger.
 const frameOf = (tall) => (tall ? { x: 104, y: 0, w: 792, h: H } : { x: -50, y: -45, w: W + 100, h: H + 90 });
 
 // Where the box goes so that stage point (x, y) is mid-screen, `zoom` times
-// closer than the wide shot.
-function shotOf(screen, frame) {
-  const box = { w: screen.w * DEPTH, h: screen.h * DEPTH };
+// closer than the wide shot and turned `tilt` degrees around the middle of
+// the screen. Every shot has the same list of steps, so the browser can blend
+// smoothly between any two.
+function shotOf(screen, frame, depth) {
+  const box = { w: screen.w * depth, h: screen.h * depth };
   const k = Math.min(box.w / frame.w, box.h / frame.h); // px per stage unit, in the box
   const ox = (box.w - k * frame.w) / 2;
   const oy = (box.h - k * frame.h) / 2;
-  return (x, y, zoom) => {
-    const s = zoom / DEPTH;
-    const tx = screen.w / 2 - s * (ox + k * (x - frame.x));
-    const ty = screen.h / 2 - s * (oy + k * (y - frame.y));
-    return `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${s.toFixed(4)})`;
+  const cx = screen.w / 2;
+  const cy = screen.h / 2;
+  return (x, y, zoom, tilt = 0) => {
+    const s = zoom / depth;
+    const tx = -s * (ox + k * (x - frame.x));
+    const ty = -s * (oy + k * (y - frame.y));
+    return `translate(${cx.toFixed(2)}px, ${cy.toFixed(2)}px) rotate(${tilt}deg) translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${s.toFixed(4)})`;
   };
 }
 
-function cameraMoves(layout, shot) {
+// The point the camera starts on: the middle of the first letter.
+function focusOf(layout) {
   const y = TITLE_Y - 28;
-  const pullBack = { offset: PULL_BACK_AT / CAMERA_TAKES, easing: "cubic-bezier(0.55, 0, 0.15, 1)" };
-  const wide = { offset: 1, transform: shot(W / 2, H / 2, 1) };
-  if (!layout) {
-    return [
-      { offset: 0, transform: shot(W / 2 - 120, y, 2.6), easing: "linear" },
-      { ...pullBack, transform: shot(W / 2 + 120, y, 2.2) },
-      wide,
-    ];
+  if (!layout) return { x: W / 2 - 300, y };
+  return { x: layout[0].x + layout[0].first / 2, y };
+}
+
+// Where the camera is at time t (ms): the point mid-screen, how close, the tilt.
+function cameraAt(focus, t) {
+  const pull = easePullBack(progress(PULL_BACK, t));
+  const zoom = Math.exp(Math.log(CLOSEST) * (1 - pull)); // evenly to the eye
+  // How far out it has come (0 close .. 1 wide), measured in what is seen, so
+  // the letter drifts off the middle only as the picture around it shrinks.
+  const out = (1 / zoom - 1 / CLOSEST) / (1 - 1 / CLOSEST);
+  return {
+    x: focus.x + (W / 2 - focus.x) * out,
+    y: focus.y + (H / 2 - focus.y) * out,
+    zoom,
+    tilt: TILT * (1 - pull),
+  };
+}
+
+// Both parts' keyframes, at the same moments. The lens enlarges the drawing
+// around the point the body has mid-screen, so their zooms simply multiply.
+function cameraMoves(focus, shot, depth) {
+  const steps = Math.ceil(CAMERA_TAKES / KEY_EVERY);
+  const body = [];
+  const lens = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = Math.min(CAMERA_TAKES, i * KEY_EVERY);
+    const offset = t / CAMERA_TAKES;
+    const c = cameraAt(focus, t);
+    const outer = Math.min(c.zoom, depth);
+    const inner = c.zoom / outer;
+    body.push({ offset, transform: shot(c.x, c.y, outer, c.tilt) });
+    const x = c.x.toFixed(2);
+    const y = c.y.toFixed(2);
+    lens.push({ offset, transform: `translate(${x}px, ${y}px) scale(${inner.toFixed(4)}) translate(${-x}px, ${-y}px)` });
   }
-  // one smooth track from just before the first word to just past the last
-  const from = layout[0].x + Math.min(120, layout[0].w / 2);
-  const last = layout[layout.length - 1];
-  const to = last.x + last.w - Math.min(120, last.w / 2);
-  return [
-    { offset: 0, transform: shot(from, y, 2.9), easing: "cubic-bezier(0.3, 0, 0.7, 1)" },
-    { ...pullBack, transform: shot(to, y, 2.4) },
-    wide,
-  ];
+  return { body, lens };
 }
 
 export default function Splash({ onDone }) {
@@ -372,7 +429,8 @@ export default function Splash({ onDone }) {
   const view = useMemo(() => {
     const screen = { w: window.innerWidth, h: window.innerHeight };
     const frame = frameOf(portrait());
-    return { screen, frame, shot: shotOf(screen, frame), viewBox: `${frame.x} ${frame.y} ${frame.w} ${frame.h}` };
+    const depth = depthOf(screen);
+    return { screen, frame, depth, shot: shotOf(screen, frame, depth), viewBox: `${frame.x} ${frame.y} ${frame.w} ${frame.h}` };
   }, []);
   const [phase, setPhase] = useState("wait"); // wait | play | exit
   const [canTapSkip, setCanTapSkip] = useState(false);
@@ -381,6 +439,7 @@ export default function Splash({ onDone }) {
   const wordRefs = useRef([]);
   const fullRef = useRef(null);
   const cameraRef = useRef(null);
+  const lensRef = useRef(null);
   const cameraRolling = useRef(false);
 
   const leave = useCallback(() => setPhase((p) => (p === "exit" ? p : "exit")), []);
@@ -401,7 +460,12 @@ export default function Splash({ onDone }) {
     Promise.race([Promise.all([fontReady, logoReady]).catch(() => {}), timeout]).then(() => {
       if (!alive) return;
       setLayout(measureWords(wordRefs.current, fullRef.current));
-      frame = requestAnimationFrame(() => alive && setPhase("play"));
+      // let the page underneath finish its first burst of work, then roll
+      const roll = () => {
+        if (alive) frame = requestAnimationFrame(() => alive && setPhase("play"));
+      };
+      if (window.requestIdleCallback) window.requestIdleCallback(roll, { timeout: 700 });
+      else roll();
     });
     return () => {
       alive = false;
@@ -411,10 +475,13 @@ export default function Splash({ onDone }) {
 
   // Roll the camera when the scene starts (before that first frame is painted).
   useLayoutEffect(() => {
-    const el = cameraRef.current;
-    if (phase !== "play" || still || cameraRolling.current || !el || !el.animate) return;
+    const body = cameraRef.current;
+    const lens = lensRef.current;
+    if (phase !== "play" || still || cameraRolling.current || !body || !body.animate || !lens) return;
     cameraRolling.current = true;
-    el.animate(cameraMoves(layout, view.shot), { duration: CAMERA_TAKES, fill: "both" });
+    const moves = cameraMoves(focusOf(layout), view.shot, view.depth);
+    body.animate(moves.body, { duration: CAMERA_TAKES, fill: "both" });
+    lens.animate(moves.lens, { duration: CAMERA_TAKES, fill: "both" });
   }, [phase, still, layout, view]);
 
   // The timeline: hold, leave, then hand the page back.
@@ -468,9 +535,9 @@ export default function Splash({ onDone }) {
     : [{ text: TITLE, x: W / 2, w: 0, centred: true, delay: WORD_START, span: [110, 780] }];
 
   const notes = [
-    { x: FLUTE_AT.x + 330, y: FLUTE_AT.y - 26, delay: 3.9, drift: -26 },
-    { x: FLUTE_AT.x + 410, y: FLUTE_AT.y - 26, delay: 4.25, drift: 18, double: true },
-    { x: FLUTE_AT.x + 490, y: FLUTE_AT.y - 26, delay: 4.6, drift: -14 },
+    { x: FLUTE_AT.x + 330, y: FLUTE_AT.y - 26, delay: 4.1, drift: -26 },
+    { x: FLUTE_AT.x + 410, y: FLUTE_AT.y - 26, delay: 4.45, drift: 18, double: true },
+    { x: FLUTE_AT.x + 490, y: FLUTE_AT.y - 26, delay: 4.8, drift: -14 },
   ];
 
   return (
@@ -489,9 +556,9 @@ export default function Splash({ onDone }) {
         className="tla-splash-camera"
         ref={cameraRef}
         style={{
-          width: view.screen.w * DEPTH,
-          height: view.screen.h * DEPTH,
-          transform: view.shot(W / 2, H / 2, 1), // the wide shot, until the camera rolls
+          width: view.screen.w * view.depth,
+          height: view.screen.h * view.depth,
+          transform: view.shot(W / 2, H / 2, 1, 0), // the wide shot, until the camera rolls
         }}
       >
         <svg className="tla-splash-stage" viewBox={view.viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
@@ -587,7 +654,7 @@ export default function Splash({ onDone }) {
             </text>
           </g>
 
-          <g>
+          <g className="tla-splash-lens" ref={lensRef}>
             {/* 1. the title, painted on word by word, then a passing shine */}
             <g className="tla-splash-title-fill">
               {strokes.map((s, i) => (
@@ -601,10 +668,20 @@ export default function Splash({ onDone }) {
             <g clipPath="url(#tlaSplashTitleClip)">
               <rect className="tla-splash-shine" x="-260" y="360" width="220" height="140" fill="url(#tlaSplashShine)" />
             </g>
+          </g>
+        </svg>
 
-            {/* 2. then everything else arrives together */}
+        {/* 2. then everything else arrives together, on its own layer, which the
+            graphics card fades in without redrawing it */}
+        <svg
+          className="tla-splash-stage tla-splash-rest"
+          viewBox={view.viewBox}
+          preserveAspectRatio="xMidYMid meet"
+          aria-hidden="true"
+        >
+          <g>
             <g transform={`translate(${FEATHER_AT.x} ${FEATHER_AT.y})`}>
-              <g className="tla-splash-arrive is-low">
+              <g>
                 <g transform={`rotate(${FEATHER_AT.angle}) scale(${FEATHER_AT.scale})`}>
                   <g className="tla-splash-feather-sway">
                     <Feather />
@@ -613,7 +690,7 @@ export default function Splash({ onDone }) {
               </g>
             </g>
             <g transform={`translate(${FLUTE_AT.x} ${FLUTE_AT.y}) rotate(-5 ${FLUTE_LEN / 2} 0)`}>
-              <g className="tla-splash-arrive is-low">
+              <g>
                 <ellipse cx={FLUTE_LEN / 2} cy="16" rx={FLUTE_LEN / 2 + 10} ry="20" fill="url(#tlaSplashShadow)" />
                 <Flute />
               </g>
@@ -623,7 +700,7 @@ export default function Splash({ onDone }) {
             ))}
 
             <g transform={`translate(${LOGO.x} ${LOGO.y})`}>
-              <g className="tla-splash-arrive is-logo">
+              <g>
                 <DotRing r={LOGO.r + 30} count={36} />
                 <circle cy="14" r={LOGO.r + 18} fill="url(#tlaSplashShadow)" />
                 <circle r={LOGO.r + 10} fill="none" stroke="url(#tlaSplashGold)" strokeWidth="4" />
@@ -650,7 +727,7 @@ export default function Splash({ onDone }) {
                 <circle cx="222" cy="0" r="3" fill="#e8b755" />
               </g>
             </g>
-            <g className="tla-splash-arrive">
+            <g>
               <text x={W / 2} y="566" textAnchor="middle" className="tla-splash-sub">
                 THAMIZH LITERARY ASSOCIATION
               </text>

@@ -3,12 +3,19 @@
    reduced-motion version simply turns the animations off.
 
    Timeline (s): words painted at 0.3 / 1.0 / 1.7 (0.8 each) with the camera
-   close on each (Splash.js, cameraMoves) · camera pulls back 2.5-3.7 while
-   the logo, English name, flute and feather arrive · shine 3.8 · notes
-   3.9-5.2 · leave 6.0 (content lifts, doors open at 6.45). */
+   very close on the first letter, tilted 45 degrees, then from 0.45 it zooms
+   out and untwists to level together, until 4.0 (Splash.js, cameraMoves) ·
+   logo, English name, flute and feather arrive 2.7-3.8 · shine 4.05 · notes
+   4.1-6.4 · leave 6.2 (picture fades, doors open at 6.65). */
 
 /* The camera: a box several times the screen's size holding the picture,
    moved and scaled by Splash.js (Web Animations) on the compositor. */
+/* The lens: the extra close-up inside the drawing (also from Splash.js). */
+.tla-splash-lens {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
 .tla-splash-camera {
   position: absolute;
   left: 0;
@@ -156,19 +163,20 @@
   width: 100%;
   height: 100%;
   overflow: visible;
-  transition:
-    opacity 0.55s ease,
-    transform 0.6s cubic-bezier(0.5, 0, 0.75, 0);
 }
 
 .tla-splash.is-wait .tla-splash-stage {
   visibility: hidden;
 }
 
-/* (inside the scaled-down camera box, so the lift is larger than it looks) */
-.tla-splash.is-exit .tla-splash-stage {
+/* the whole picture fades as the doors begin to open (its position belongs
+   to the camera) */
+.tla-splash-camera {
+  transition: opacity 0.55s ease;
+}
+
+.tla-splash.is-exit .tla-splash-camera {
   opacity: 0;
-  transform: translateY(-10vh) scale(1.04);
 }
 
 .tla-splash.is-exit .tla-splash-dust,
@@ -210,7 +218,7 @@
 }
 
 .tla-splash:not(.is-wait) .tla-splash-shine {
-  animation: tla-splash-shine 1.1s ease-in-out 3.8s both;
+  animation: tla-splash-shine 1.1s ease-in-out 4.05s both;
 }
 
 @keyframes tla-splash-shine {
@@ -219,42 +227,22 @@
   }
 }
 
-/* 2. Then everything else arrives together: logo, words, flute and feather. */
-.tla-splash-arrive {
-  transform-box: fill-box;
-  transform-origin: center;
+/* 2. Then everything else arrives together: logo, words, flute and feather sit
+   on a second picture over the title's, faded in as one layer. */
+.tla-splash-rest {
+  position: absolute;
+  inset: 0;
+  will-change: opacity, transform;
 }
 
-.tla-splash:not(.is-wait) .tla-splash-arrive {
+.tla-splash:not(.is-wait) .tla-splash-rest {
   animation: tla-splash-arrive 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) 2.7s both;
-}
-
-.tla-splash:not(.is-wait) .tla-splash-arrive.is-logo {
-  animation-name: tla-splash-arrive-logo;
-}
-
-.tla-splash:not(.is-wait) .tla-splash-arrive.is-low {
-  animation-name: tla-splash-arrive-low;
 }
 
 @keyframes tla-splash-arrive {
   from {
     opacity: 0;
-    transform: translateY(18px);
-  }
-}
-
-@keyframes tla-splash-arrive-logo {
-  from {
-    opacity: 0;
-    transform: scale(0.82);
-  }
-}
-
-@keyframes tla-splash-arrive-low {
-  from {
-    opacity: 0;
-    transform: translateY(34px);
+    transform: scale(0.97);
   }
 }
 
@@ -264,38 +252,12 @@
   }
 }
 
-.tla-splash-rule {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.tla-splash:not(.is-wait) .tla-splash-rule {
-  animation: tla-splash-unfold 1s cubic-bezier(0.2, 0.8, 0.2, 1) 2.9s both;
-}
-
-@keyframes tla-splash-unfold {
-  from {
-    opacity: 0;
-    transform: scaleX(0);
-  }
-}
-
 .tla-splash-sub {
   font-family: Georgia, "Times New Roman", serif !important;
   font-size: 27px;
   font-weight: 700;
   letter-spacing: 0.22em;
   fill: #f1ddaa;
-}
-
-.tla-splash:not(.is-wait) .tla-splash-sub {
-  animation: tla-splash-track 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 2.8s both;
-}
-
-@keyframes tla-splash-track {
-  from {
-    letter-spacing: 0.45em;
-  }
 }
 
 .tla-splash-sub2 {
@@ -312,7 +274,7 @@
 }
 
 .tla-splash:not(.is-wait) .tla-splash-tassel {
-  animation: tla-splash-tassel 1.3s ease-in-out 3.4s infinite alternate both;
+  animation: tla-splash-tassel 1.3s ease-in-out 4s infinite alternate both;
 }
 
 @keyframes tla-splash-tassel {
@@ -326,7 +288,7 @@
 
 /* turns around its quill (the group's own 0,0) */
 .tla-splash:not(.is-wait) .tla-splash-feather-sway {
-  animation: tla-splash-sway 3s ease-in-out 3.6s infinite alternate both;
+  animation: tla-splash-sway 3s ease-in-out 4s infinite alternate both;
 }
 
 @keyframes tla-splash-sway {
@@ -343,7 +305,7 @@
 }
 
 .tla-splash:not(.is-wait) .tla-splash-sheen {
-  animation: tla-splash-sheen 2.4s ease-in-out 3.8s infinite;
+  animation: tla-splash-sheen 2.4s ease-in-out 4.1s infinite;
 }
 
 @keyframes tla-splash-sheen {
@@ -434,8 +396,4 @@
 
 .tla-splash.is-still .tla-splash-door::after {
   display: none;
-}
-
-.tla-splash.is-still.is-exit .tla-splash-stage {
-  transform: none;
 }
