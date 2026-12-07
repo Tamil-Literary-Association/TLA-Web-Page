@@ -184,3 +184,46 @@ function Flute() {
     </g>
   );
 }
+
+// A quaver drawn as a path, so it doesn't depend on a font having the symbol.
+function Note({ x, y, double, delay, drift }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <g className="tla-splash-note" style={{ animationDelay: `${delay}s`, "--drift": `${drift}px` }}>
+        <ellipse cx="0" cy="0" rx="7" ry="5" transform="rotate(-20)" fill="url(#tlaSplashGold)" />
+        <rect x="5" y="-30" width="2.2" height="30" fill="#f2c96b" />
+        {double ? (
+          <>
+            <ellipse cx="22" cy="-6" rx="7" ry="5" transform="rotate(-20 22 -6)" fill="url(#tlaSplashGold)" />
+            <rect x="27" y="-36" width="2.2" height="30" fill="#f2c96b" />
+            <path d="M6,-30 L29,-36 L29,-30 L6,-24 Z" fill="#f2c96b" />
+          </>
+        ) : (
+          <path d="M7,-30 C14,-24 20,-20 14,-8 C17,-18 12,-21 7,-23 Z" fill="#f2c96b" />
+        )}
+      </g>
+    </g>
+  );
+}
+
+// Kolam-style dotted ring around the logo.
+function DotRing({ r, count }) {
+  return (
+    <g className="tla-splash-dots">
+      {Array.from({ length: count }, (_, i) => {
+        const a = (i / count) * Math.PI * 2;
+        const big = i % 3 === 0;
+        return (
+          <circle
+            key={i}
+            cx={Math.cos(a) * r}
+            cy={Math.sin(a) * r}
+            r={big ? 3.4 : 1.8}
+            fill="#e8b755"
+            opacity={big ? 0.9 : 0.6}
+          />
+        );
+      })}
+    </g>
+  );
+}
