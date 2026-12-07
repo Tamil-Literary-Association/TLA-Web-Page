@@ -290,3 +290,26 @@ function measureWords(wordEls, fullEl) {
     return null;
   }
 }
+
+// The brush: a band of overlapping bristle strokes swept left to right across a
+// word, each a little ahead or behind the others, so the painted edge is ragged
+// like a real brush. Plain strokes (no SVG filter), so it stays cheap to draw
+// while the camera moves.
+const BRISTLES = (() => {
+  const rand = rng(7);
+  return Array.from({ length: 15 }, (_, i) => ({
+    dy: -92 + i * 12.5, // from above the tallest letters to below the lowest marks
+    width: 20 + rand() * 10,
+    lag: Math.round(rand() * 110), // ms behind the brush's start
+    slow: Math.round(rand() * 120), // ms longer to cross
+    wave: (rand() - 0.5) * 14,
+  }));
+})();
+
+const bristlePath = (x, w, b) => {
+  const y = TITLE_Y - 30 + b.dy;
+  return `M${x - 50},${y} Q${x + w / 2},${y + b.wave} ${x + w + 50},${y - b.wave / 2}`;
+};
+const BRUSH_TAKES = 720; // ms for the brush to cross one word
+// When the last bristle has crossed the last word.
+const PAINT_DONE = WORD_START + (WORDS.length - 1) * WORD_EVERY + BRUSH_TAKES + 120 + 110 + 80;
