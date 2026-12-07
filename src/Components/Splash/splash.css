@@ -149,3 +149,29 @@
     opacity: 0.85;
   }
 }
+
+/* ---- The stage -------------------------------------------------------------------- */
+.tla-splash-stage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transition:
+    opacity 0.55s ease,
+    transform 0.6s cubic-bezier(0.5, 0, 0.75, 0);
+}
+
+.tla-splash.is-wait .tla-splash-stage {
+  visibility: hidden;
+}
+
+/* (inside the scaled-down camera box, so the lift is larger than it looks) */
+.tla-splash.is-exit .tla-splash-stage {
+  opacity: 0;
+  transform: translateY(-10vh) scale(1.04);
+}
+
+.tla-splash.is-exit .tla-splash-dust,
+.tla-splash.is-exit .tla-splash-glow {
+  opacity: 0;
+}
