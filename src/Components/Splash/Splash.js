@@ -130,3 +130,57 @@ function Feather() {
     </g>
   );
 }
+
+// ---- Bansuri flute ----------------------------------------------------------------
+// From (0, 0) to (FLUTE_LEN, 0), lying on its centre line.
+const FLUTE_LEN = 600;
+const FINGER_HOLES = [330, 370, 410, 450, 490, 530];
+const BINDINGS = [14, 122, 282, 566];
+
+function Flute() {
+  return (
+    <g className="tla-splash-flute-art">
+      <rect x="0" y="-13" width={FLUTE_LEN} height="26" rx="13" fill="url(#tlaSplashBamboo)" />
+      <rect x="6" y="-9" width={FLUTE_LEN - 12} height="4" rx="2" fill="#fff6dc" opacity="0.45" />
+      {/* bamboo nodes */}
+      {[205, 430].map((x) => (
+        <rect key={x} x={x} y="-13" width="5" height="26" fill="#7b4c1c" opacity="0.45" />
+      ))}
+      {/* thread bindings in red and gold */}
+      {BINDINGS.map((x) => (
+        <g key={x}>
+          {[0, 4, 8, 12, 16].map((o, i) => (
+            <rect key={o} x={x + o} y="-14" width="3" height="28" rx="1" fill={i % 2 ? "#e8b755" : "#a3262d"} />
+          ))}
+        </g>
+      ))}
+      {/* blowing hole and finger holes */}
+      <ellipse cx="80" cy="0" rx="8" ry="6" fill="#2b1708" />
+      {FINGER_HOLES.map((x) => (
+        <g key={x}>
+          <ellipse cx={x} cy="0" rx="6.5" ry="5.5" fill="#2b1708" />
+          <ellipse cx={x} cy="-1.5" rx="4" ry="2" fill="#000" opacity="0.4" />
+        </g>
+      ))}
+      {/* cord and tassel, swaying */}
+      {/* the CSS swing would replace a transform on the same element, so the
+          position sits on a wrapper */}
+      <g transform={`translate(${FLUTE_LEN - 24} 12)`}>
+        <g className="tla-splash-tassel">
+          <path d="M0,0 C4,16 -4,30 2,46" stroke="#a3262d" strokeWidth="2.5" fill="none" />
+          <circle cx="2" cy="50" r="6" fill="url(#tlaSplashGold)" />
+          {[-6, -3, 0, 3, 6].map((dx) => (
+            <path
+              key={dx}
+              d={`M2,54 Q${2 + dx},70 ${2 + dx * 1.6},86`}
+              stroke="#c2303a"
+              strokeWidth="2"
+              fill="none"
+              strokeLinecap="round"
+            />
+          ))}
+        </g>
+      </g>
+    </g>
+  );
+}
