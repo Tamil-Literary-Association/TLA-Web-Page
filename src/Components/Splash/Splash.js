@@ -313,3 +313,55 @@ const bristlePath = (x, w, b) => {
 const BRUSH_TAKES = 720; // ms for the brush to cross one word
 // When the last bristle has crossed the last word.
 const PAINT_DONE = WORD_START + (WORDS.length - 1) * WORD_EVERY + BRUSH_TAKES + 120 + 110 + 80;
+
+// The camera: starts close on the first word and glides steadily along the
+// title as each word is painted (no stops), easing slowly back, then a long,
+// smooth pull-back to the whole scene.
+//
+// It moves an HTML box holding the picture, not the SVG inside it, so the
+// browser's compositor runs it on the graphics card: it stays smooth even
+// while the page underneath is still loading. The box is drawn DEPTH times the
+// screen size and shown scaled down, so the close-ups stay sharp.
+const DEPTH = 2.6;
+const PULL_BACK_AT = 2450; // ms
+
+// The picture's frame, in stage units, centred on (W / 2, H / 2) with a margin.
+// Tall phone screens crop the empty sides so the words can be bigger.
+const frameOf = (tall) => (tall ? { x: 104, y: 0, w: 792, h: H } : { x: -50, y: -45, w: W + 100, h: H + 90 });
+
+// Where the box goes so that stage point (x, y) is mid-screen, `zoom` times
+// closer than the wide shot.
+function shotOf(screen, frame) {
+  const box = { w: screen.w * DEPTH, h: screen.h * DEPTH };
+  const k = Math.min(box.w / frame.w, box.h / frame.h); // px per stage unit, in the box
+  const ox = (box.w - k * frame.w) / 2;
+  const oy = (box.h - k * frame.h) / 2;
+  return (x, y, zoom) => {
+    const s = zoom / DEPTH;
+    const tx = screen.w / 2 - s * (ox + k * (x - frame.x));
+    const ty = screen.h / 2 - s * (oy + k * (y - frame.y));
+    return `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${s.toFixed(4)})`;
+  };
+}
+
+function cameraMoves(layout, shot) {
+  const y = TITLE_Y - 28;
+  const pullBack = { offset: PULL_BACK_AT / CAMERA_TAKES, easing: "cubic-bezier(0.55, 0, 0.15, 1)" };
+  const wide = { offset: 1, transform: shot(W / 2, H / 2, 1) };
+  if (!layout) {
+    return [
+      { offset: 0, transform: shot(W / 2 - 120, y, 2.6), easing: "linear" },
+      { ...pullBack, transform: shot(W / 2 + 120, y, 2.2) },
+      wide,
+    ];
+  }
+  // one smooth track from just before the first word to just past the last
+  const from = layout[0].x + Math.min(120, layout[0].w / 2);
+  const last = layout[layout.length - 1];
+  const to = last.x + last.w - Math.min(120, last.w / 2);
+  return [
+    { offset: 0, transform: shot(from, y, 2.9), easing: "cubic-bezier(0.3, 0, 0.7, 1)" },
+    { ...pullBack, transform: shot(to, y, 2.4) },
+    wide,
+  ];
+}
