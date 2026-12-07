@@ -113,3 +113,39 @@
     transform: translate(-50%, -50%) scale(1.06);
   }
 }
+
+.tla-splash-dust {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+
+.tla-splash-dust span {
+  position: absolute;
+  border-radius: 50%;
+  background: #f6d27c;
+  box-shadow: 0 0 6px 1px rgba(246, 210, 124, 0.75);
+  animation-name: tla-splash-rise, tla-splash-twinkle;
+  animation-timing-function: linear, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: normal, alternate;
+}
+
+@keyframes tla-splash-rise {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(3vw, -45vh);
+  }
+}
+
+@keyframes tla-splash-twinkle {
+  from {
+    opacity: 0.1;
+  }
+  to {
+    opacity: 0.85;
+  }
+}
