@@ -258,3 +258,35 @@ function Dust() {
     </div>
   );
 }
+
+// ---- The scene ----------------------------------------------------------------------
+
+const W = 1000;
+const H = 900;
+const TITLE_Y = 470; // baseline of the Tamil title
+const LOGO = { x: 500, y: 205, r: 128 };
+// Flute below the words, the feather crossing it from below its right end and
+// reaching back up-left over it, like Krishna's flute and feather.
+const FLUTE_AT = { x: 200, y: 790 };
+const FEATHER_AT = { x: 800, y: 866, angle: -52, scale: 0.95 };
+const portrait = () => typeof window !== "undefined" && window.innerWidth / window.innerHeight < 0.8;
+
+// Where each word of the title sits, from the hidden copies measured once the
+// font has loaded. null if they can't be measured (then the title is painted
+// in one stroke).
+function measureWords(wordEls, fullEl) {
+  try {
+    const full = fullEl.getComputedTextLength();
+    const widths = wordEls.map((el) => el.getComputedTextLength());
+    if (!full || widths.some((w) => !w)) return null;
+    const gap = (full - widths.reduce((a, b) => a + b, 0)) / Math.max(1, widths.length - 1);
+    let x = W / 2 - full / 2;
+    return widths.map((w) => {
+      const at = x;
+      x += w + gap;
+      return { x: at, w };
+    });
+  } catch (e) {
+    return null;
+  }
+}
