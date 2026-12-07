@@ -304,3 +304,54 @@
   letter-spacing: 0.32em;
   fill: #a9bcd8;
 }
+
+/* Flute, its tassel, the feather and the notes keep moving gently. */
+.tla-splash-tassel {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+
+.tla-splash:not(.is-wait) .tla-splash-tassel {
+  animation: tla-splash-tassel 1.3s ease-in-out 3.4s infinite alternate both;
+}
+
+@keyframes tla-splash-tassel {
+  from {
+    transform: rotate(9deg);
+  }
+  to {
+    transform: rotate(-7deg);
+  }
+}
+
+/* turns around its quill (the group's own 0,0) */
+.tla-splash:not(.is-wait) .tla-splash-feather-sway {
+  animation: tla-splash-sway 3s ease-in-out 3.6s infinite alternate both;
+}
+
+@keyframes tla-splash-sway {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-3.5deg);
+  }
+}
+
+.tla-splash-sheen {
+  opacity: 0;
+}
+
+.tla-splash:not(.is-wait) .tla-splash-sheen {
+  animation: tla-splash-sheen 2.4s ease-in-out 3.8s infinite;
+}
+
+@keyframes tla-splash-sheen {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 0.9;
+  }
+}
