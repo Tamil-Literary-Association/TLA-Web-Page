@@ -365,3 +365,313 @@ function cameraMoves(layout, shot) {
     wide,
   ];
 }
+
+export default function Splash({ onDone }) {
+  const still = useMemo(reducedMotion, []);
+  // The screen and picture frame, fixed for the few seconds the scene lasts.
+  const view = useMemo(() => {
+    const screen = { w: window.innerWidth, h: window.innerHeight };
+    const frame = frameOf(portrait());
+    return { screen, frame, shot: shotOf(screen, frame), viewBox: `${frame.x} ${frame.y} ${frame.w} ${frame.h}` };
+  }, []);
+  const [phase, setPhase] = useState("wait"); // wait | play | exit
+  const [canTapSkip, setCanTapSkip] = useState(false);
+  const [layout, setLayout] = useState(null);
+  const [painted, setPainted] = useState(false); // every word fully painted: masks no longer needed
+  const wordRefs = useRef([]);
+  const fullRef = useRef(null);
+  const cameraRef = useRef(null);
+  const cameraRolling = useRef(false);
+
+  const leave = useCallback(() => setPhase((p) => (p === "exit" ? p : "exit")), []);
+
+  // Start once the Tamil font and the logo are ready (or after a short wait),
+  // on the next painted frame: a tab opened in the background doesn't paint,
+  // so the scene waits for the visitor instead of playing to nobody.
+  useEffect(() => {
+    let alive = true;
+    let frame = 0;
+    const fontReady = document.fonts && document.fonts.load ? document.fonts.load(`84px "Heading"`, TITLE) : Promise.resolve();
+    const logoReady = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = img.onerror = resolve;
+      img.src = logoUrl;
+    });
+    const timeout = new Promise((resolve) => setTimeout(resolve, FONT_WAIT));
+    Promise.race([Promise.all([fontReady, logoReady]).catch(() => {}), timeout]).then(() => {
+      if (!alive) return;
+      setLayout(measureWords(wordRefs.current, fullRef.current));
+      frame = requestAnimationFrame(() => alive && setPhase("play"));
+    });
+    return () => {
+      alive = false;
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  // Roll the camera when the scene starts (before that first frame is painted).
+  useLayoutEffect(() => {
+    const el = cameraRef.current;
+    if (phase !== "play" || still || cameraRolling.current || !el || !el.animate) return;
+    cameraRolling.current = true;
+    el.animate(cameraMoves(layout, view.shot), { duration: CAMERA_TAKES, fill: "both" });
+  }, [phase, still, layout, view]);
+
+  // The timeline: hold, leave, then hand the page back.
+  useEffect(() => {
+    if (phase === "play") {
+      const tap = setTimeout(() => setCanTapSkip(true), 700);
+      const dry = setTimeout(() => setPainted(true), PAINT_DONE);
+      const hold = setTimeout(leave, still ? STILL_FOR : HOLD_UNTIL);
+      return () => {
+        clearTimeout(tap);
+        clearTimeout(dry);
+        clearTimeout(hold);
+      };
+    }
+    if (phase === "exit") {
+      const done = setTimeout(onDone, still ? 600 : EXIT_TAKES);
+      return () => clearTimeout(done);
+    }
+    return undefined;
+  }, [phase, still, leave, onDone]);
+
+  // Remember it was seen; keep the page from scrolling behind it.
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(SEEN_KEY, "1");
+    } catch (e) {
+      /* fine */
+    }
+    const html = document.documentElement;
+    const before = html.style.overflow;
+    html.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = before;
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (["Escape", "Enter", " "].includes(e.key)) {
+        e.preventDefault();
+        leave();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [leave]);
+
+  // Each word (or the whole title, if it couldn't be measured) with its brush stroke.
+  const strokes = layout
+    ? WORDS.map((text, i) => ({ text, x: layout[i].x, w: layout[i].w, delay: WORD_START + i * WORD_EVERY }))
+    : [{ text: TITLE, x: W / 2, w: 0, centred: true, delay: WORD_START, span: [110, 780] }];
+
+  const notes = [
+    { x: FLUTE_AT.x + 330, y: FLUTE_AT.y - 26, delay: 3.9, drift: -26 },
+    { x: FLUTE_AT.x + 410, y: FLUTE_AT.y - 26, delay: 4.25, drift: 18, double: true },
+    { x: FLUTE_AT.x + 490, y: FLUTE_AT.y - 26, delay: 4.6, drift: -14 },
+  ];
+
+  return (
+    <div
+      className={`tla-splash is-${phase}${still ? " is-still" : ""}`}
+      role="dialog"
+      aria-label="Welcome to the Tamil Literary Association, University of Moratuwa"
+      onClick={() => canTapSkip && leave()}
+    >
+      <div className="tla-splash-door is-left" aria-hidden="true" />
+      <div className="tla-splash-door is-right" aria-hidden="true" />
+      <Dust />
+      <div className="tla-splash-glow" aria-hidden="true" />
+
+      <div
+        className="tla-splash-camera"
+        ref={cameraRef}
+        style={{
+          width: view.screen.w * DEPTH,
+          height: view.screen.h * DEPTH,
+          transform: view.shot(W / 2, H / 2, 1), // the wide shot, until the camera rolls
+        }}
+      >
+        <svg className="tla-splash-stage" viewBox={view.viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <defs>
+            <linearGradient id="tlaSplashGold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#fff1c4" />
+              <stop offset="0.45" stopColor="#f2c96b" />
+              <stop offset="1" stopColor="#c8932f" />
+            </linearGradient>
+            <linearGradient id="tlaSplashTitle" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#fff4d0" />
+              <stop offset="0.5" stopColor="#f4cf73" />
+              <stop offset="1" stopColor="#c48a26" />
+            </linearGradient>
+            <linearGradient id="tlaSplashBamboo" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#f6dc9c" />
+              <stop offset="0.45" stopColor="#d4a251" />
+              <stop offset="1" stopColor="#8a5a22" />
+            </linearGradient>
+            <radialGradient id="tlaSplashBronze">
+              <stop offset="0.6" stopColor="#c99a3c" />
+              <stop offset="1" stopColor="#8a6a22" />
+            </radialGradient>
+            <radialGradient id="tlaSplashTeal" cy="0.55">
+              <stop offset="0.5" stopColor="#25c2c0" />
+              <stop offset="1" stopColor="#0f7f8f" />
+            </radialGradient>
+            <radialGradient id="tlaSplashBlue" cy="0.4">
+              <stop offset="0" stopColor="#3550c9" />
+              <stop offset="1" stopColor="#0d1a66" />
+            </radialGradient>
+            <linearGradient id="tlaSplashSheen" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0.35" stopColor="#ffffff" stopOpacity="0" />
+              <stop offset="0.5" stopColor="#ffffff" stopOpacity="0.55" />
+              <stop offset="0.65" stopColor="#ffffff" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="tlaSplashShine" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="#ffffff" stopOpacity="0" />
+              <stop offset="0.5" stopColor="#ffffff" stopOpacity="0.85" />
+              <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+            </linearGradient>
+
+            {/* one mask per word, so a stroke never uncovers the next word early */}
+            {strokes.map((s, i) => (
+              // each mask only as big as its word, which keeps it cheap to draw
+              <mask
+                key={i}
+                id={`tlaSplashBrush${i}`}
+                maskUnits="userSpaceOnUse"
+                x={(s.centred ? s.span[0] : s.x) - 90}
+                y={TITLE_Y - 150}
+                width={(s.centred ? s.span[1] : s.w) + 180}
+                height="230"
+              >
+                {BRISTLES.map((b, j) => (
+                  <path
+                    key={j}
+                    className="tla-splash-brush"
+                    d={s.centred ? bristlePath(s.span[0], s.span[1], b) : bristlePath(s.x, s.w, b)}
+                    stroke="#fff"
+                    strokeWidth={b.width}
+                    strokeLinecap="round"
+                    fill="none"
+                    pathLength="1"
+                    style={{ animationDelay: `${s.delay + b.lag}ms`, animationDuration: `${BRUSH_TAKES + b.slow}ms` }}
+                  />
+                ))}
+              </mask>
+            ))}
+            <clipPath id="tlaSplashTitleClip">
+              <text x={W / 2} y={TITLE_Y} textAnchor="middle" className="tla-splash-title-font">
+                {TITLE}
+              </text>
+            </clipPath>
+            <radialGradient id="tlaSplashShadow">
+              <stop offset="0.55" stopColor="#000" stopOpacity="0.45" />
+              <stop offset="1" stopColor="#000" stopOpacity="0" />
+            </radialGradient>
+            <clipPath id="tlaSplashLogoClip">
+              <circle cx="0" cy="0" r={LOGO.r - 6} />
+            </clipPath>
+          </defs>
+
+          {/* hidden copies, measured to place each word */}
+          <g visibility="hidden">
+            {WORDS.map((word, i) => (
+              <text key={word} ref={(el) => (wordRefs.current[i] = el)} x="0" y="-100" className="tla-splash-title-font">
+                {word}
+              </text>
+            ))}
+            <text ref={fullRef} x="0" y="-100" className="tla-splash-title-font">
+              {TITLE}
+            </text>
+          </g>
+
+          <g>
+            {/* 1. the title, painted on word by word, then a passing shine */}
+            <g className="tla-splash-title-fill">
+              {strokes.map((s, i) => (
+                <g key={i} mask={painted ? undefined : `url(#tlaSplashBrush${i})`}>
+                  <text x={s.x} y={TITLE_Y} textAnchor={s.centred ? "middle" : "start"} className="tla-splash-title-font">
+                    {s.text}
+                  </text>
+                </g>
+              ))}
+            </g>
+            <g clipPath="url(#tlaSplashTitleClip)">
+              <rect className="tla-splash-shine" x="-260" y="360" width="220" height="140" fill="url(#tlaSplashShine)" />
+            </g>
+
+            {/* 2. then everything else arrives together */}
+            <g transform={`translate(${FEATHER_AT.x} ${FEATHER_AT.y})`}>
+              <g className="tla-splash-arrive is-low">
+                <g transform={`rotate(${FEATHER_AT.angle}) scale(${FEATHER_AT.scale})`}>
+                  <g className="tla-splash-feather-sway">
+                    <Feather />
+                  </g>
+                </g>
+              </g>
+            </g>
+            <g transform={`translate(${FLUTE_AT.x} ${FLUTE_AT.y}) rotate(-5 ${FLUTE_LEN / 2} 0)`}>
+              <g className="tla-splash-arrive is-low">
+                <ellipse cx={FLUTE_LEN / 2} cy="16" rx={FLUTE_LEN / 2 + 10} ry="20" fill="url(#tlaSplashShadow)" />
+                <Flute />
+              </g>
+            </g>
+            {notes.map((n, i) => (
+              <Note key={i} {...n} />
+            ))}
+
+            <g transform={`translate(${LOGO.x} ${LOGO.y})`}>
+              <g className="tla-splash-arrive is-logo">
+                <DotRing r={LOGO.r + 30} count={36} />
+                <circle cy="14" r={LOGO.r + 18} fill="url(#tlaSplashShadow)" />
+                <circle r={LOGO.r + 10} fill="none" stroke="url(#tlaSplashGold)" strokeWidth="4" />
+                <g className="tla-splash-logo">
+                  <circle r={LOGO.r} fill="#f4f1ea" />
+                  <image
+                    href={logoUrl}
+                    x={-LOGO.r + 4}
+                    y={-LOGO.r + 4}
+                    width={(LOGO.r - 4) * 2}
+                    height={(LOGO.r - 4) * 2}
+                    clipPath="url(#tlaSplashLogoClip)"
+                    preserveAspectRatio="xMidYMid meet"
+                  />
+                </g>
+              </g>
+            </g>
+
+            <g transform={`translate(${W / 2} 512)`}>
+              <g className="tla-splash-rule">
+                <path d="M-210,0 L-26,0 M26,0 L210,0" stroke="#e8b755" strokeWidth="2" strokeLinecap="round" />
+                <path d="M0,-11 L11,0 L0,11 L-11,0 Z" fill="#e8b755" />
+                <circle cx="-222" cy="0" r="3" fill="#e8b755" />
+                <circle cx="222" cy="0" r="3" fill="#e8b755" />
+              </g>
+            </g>
+            <g className="tla-splash-arrive">
+              <text x={W / 2} y="566" textAnchor="middle" className="tla-splash-sub">
+                THAMIZH LITERARY ASSOCIATION
+              </text>
+              <text x={W / 2} y="604" textAnchor="middle" className="tla-splash-sub2">
+                UNIVERSITY OF MORATUWA · SINCE 1968
+              </text>
+            </g>
+          </g>
+        </svg>
+      </div>
+
+      <button
+        type="button"
+        className="tla-splash-skip"
+        onClick={(e) => {
+          e.stopPropagation();
+          leave();
+        }}
+      >
+        Skip <span aria-hidden="true">›</span>
+      </button>
+    </div>
+  );
+}
