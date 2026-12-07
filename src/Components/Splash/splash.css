@@ -218,3 +218,89 @@
     transform: translateX(0);
   }
 }
+
+/* 2. Then everything else arrives together: logo, words, flute and feather. */
+.tla-splash-arrive {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tla-splash:not(.is-wait) .tla-splash-arrive {
+  animation: tla-splash-arrive 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) 2.7s both;
+}
+
+.tla-splash:not(.is-wait) .tla-splash-arrive.is-logo {
+  animation-name: tla-splash-arrive-logo;
+}
+
+.tla-splash:not(.is-wait) .tla-splash-arrive.is-low {
+  animation-name: tla-splash-arrive-low;
+}
+
+@keyframes tla-splash-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@keyframes tla-splash-arrive-logo {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+}
+
+@keyframes tla-splash-arrive-low {
+  from {
+    opacity: 0;
+    transform: translateY(34px);
+  }
+}
+
+@keyframes tla-splash-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.tla-splash-rule {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tla-splash:not(.is-wait) .tla-splash-rule {
+  animation: tla-splash-unfold 1s cubic-bezier(0.2, 0.8, 0.2, 1) 2.9s both;
+}
+
+@keyframes tla-splash-unfold {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+
+.tla-splash-sub {
+  font-family: Georgia, "Times New Roman", serif !important;
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  fill: #f1ddaa;
+}
+
+.tla-splash:not(.is-wait) .tla-splash-sub {
+  animation: tla-splash-track 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 2.8s both;
+}
+
+@keyframes tla-splash-track {
+  from {
+    letter-spacing: 0.45em;
+  }
+}
+
+.tla-splash-sub2 {
+  font-family: Georgia, "Times New Roman", serif !important;
+  font-size: 17px;
+  letter-spacing: 0.32em;
+  fill: #a9bcd8;
+}
