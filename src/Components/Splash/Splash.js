@@ -227,3 +227,34 @@ function DotRing({ r, count }) {
     </g>
   );
 }
+
+// Gold dust drifting up the screen.
+function Dust() {
+  const motes = useMemo(() => {
+    const rand = rng(42);
+    return Array.from({ length: 44 }, () => ({
+      left: `${(rand() * 100).toFixed(2)}%`,
+      top: `${(rand() * 100).toFixed(2)}%`,
+      size: `${(1.5 + rand() * 3).toFixed(1)}px`,
+      dur: `${(7 + rand() * 8).toFixed(1)}s`,
+      delay: `${(-rand() * 10).toFixed(1)}s`,
+    }));
+  }, []);
+  return (
+    <div className="tla-splash-dust" aria-hidden="true">
+      {motes.map((m, i) => (
+        <span
+          key={i}
+          style={{
+            left: m.left,
+            top: m.top,
+            width: m.size,
+            height: m.size,
+            animationDuration: `${m.dur}, 2.6s`,
+            animationDelay: `${m.delay}, ${m.delay}`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
