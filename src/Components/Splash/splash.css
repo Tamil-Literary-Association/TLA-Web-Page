@@ -383,3 +383,59 @@
     transform: translate(var(--drift), -160px) rotate(-4deg);
   }
 }
+
+/* ---- Skip ---------------------------------------------------------------------- */
+.tla-splash-skip {
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  padding: 8px 18px;
+  border: 1px solid rgba(232, 183, 85, 0.55);
+  border-radius: 999px;
+  background: rgba(2, 26, 54, 0.7);
+  color: #f4dfa6;
+  font:
+    600 14px/1.2 "Segoe UI",
+    Roboto,
+    Arial,
+    sans-serif;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    opacity 0.3s ease;
+  animation: tla-splash-fade 0.6s ease 0.8s both;
+}
+
+.tla-splash-skip:hover,
+.tla-splash-skip:focus-visible {
+  background: rgba(232, 183, 85, 0.18);
+  outline: none;
+}
+
+.tla-splash.is-exit .tla-splash-skip {
+  opacity: 0;
+}
+
+/* ---- Reduced motion: the finished picture, then a plain fade ------------------- */
+.tla-splash.is-still *,
+.tla-splash.is-still *::after {
+  animation: none !important;
+}
+
+.tla-splash.is-still .tla-splash-door {
+  transition: opacity 0.5s ease;
+}
+
+.tla-splash.is-still.is-exit .tla-splash-door {
+  transform: none;
+  opacity: 0;
+}
+
+.tla-splash.is-still .tla-splash-door::after {
+  display: none;
+}
+
+.tla-splash.is-still.is-exit .tla-splash-stage {
+  transform: none;
+}
